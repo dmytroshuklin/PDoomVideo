@@ -221,9 +221,54 @@ window.renderSheet = async (times, cols = 3, w = 640) => {
 window.gpuInfo = () => { const gl = drawingContext, e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); };
 
 function devUI() {
-  const s = document.getElementById('scrub'), lab = document.getElementById('tt');
-  let busy = false, want = null;
-  const go = async () => { if (busy) return; busy = true; while (want != null) { const t = want; want = null; const t0 = performance.now(); await window.renderAt(t); lab.textContent = `${t.toFixed(2)}s  ·  ${Math.round(performance.now() - t0)} ms/frame`; } busy = false; };
-  s.addEventListener('input', () => { want = +s.value; go(); });
-  want = +(new URLSearchParams(location.search).get('t') || 0); s.value = want; go();
+const s = document.getElementById('scrub');
+const lab = document.getElementById('tt');
+const audio = new Audio('assets/pdoom.mp3');
+audio.preload = 'auto';
+
+const btn = document.createElement('button');
+btn.textContent = '▶️ Play';
+btn.style.cssText = 'padding:10px 24px;cursor:pointer;font-size:16px';
+s.before(btn);
+
+btn.onclick = async () => {
+try {
+if (audio.paused) {
+if (audio.ended) audio.currentTime = 0;
+await audio.play();
+} else {
+audio.pause();
+}
+} catch (e) {
+alert('Audio error: ' + e.message);
+}
+};
+
+audio.onplay = () => btn.textContent = '❚❚ Pause';
+audio.onpause = () => btn.textContent = '▶️ Play';
+audio.onended = () => btn.textContent = '▶️ Replay';
+
+s.oninput = () => {
+audio.currentTime = Number(s.value);
+};
+
+let last = -1;
+
+async function frame() {
+const t = Math.min(DUR - 0.001, audio.currentTime);
+const f = Math.floor(t * 24);
+
+if (f !== last) {
+  last = f;
+  s.value = t;
+  T = t;
+  await redraw();
+  composite(t);
+  lab.textContent = t.toFixed(2) + ' / ' + DUR + ' s';
+}
+
+requestAnimationFrame(frame);
+}
+
+frame();
 }
